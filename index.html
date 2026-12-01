@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Finanzas</title>
+<script>document.documentElement.dataset.theme = localStorage.getItem("fin_tema") || "light";</script>
+<style>
+#boot{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;
+  background:#f6f7fb;color:#1d2433;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+[data-theme=dark] #boot{background:#151b27;color:#e6e9f2}
+#boot .box{max-width:380px;width:100%;text-align:center;display:flex;flex-direction:column;gap:12px}
+#boot h2{margin:0}
+#boot input{font-size:16px;padding:11px;border-radius:10px;border:1px solid #8886;width:100%;box-sizing:border-box;
+  background:transparent;color:inherit}
+#boot button{font-size:16px;padding:12px;border-radius:10px;border:0;background:#4f46e5;color:#fff;cursor:pointer}
+#boot small{opacity:.7}
+#boot .err{color:#d33}
+#boot .barra{height:4px;border-radius:2px;background:#8883;overflow:hidden}
+#boot .barra i{display:block;height:100%;width:0;background:#4f46e5;transition:width .2s}
+.gh-chip{font-size:12px;white-space:nowrap}
+.gh-chip.mal{background:#d331;color:#d33}
+[onclick*="/api/excel"]{display:none!important}
+@media (max-width:760px){
+  header.top{flex-wrap:wrap;gap:6px;padding:8px 10px}
+  header.top h1{font-size:18px}
+  #temaSeg,#hoyTxt{display:none!important}
+  #tabs,#subtabs{overflow-x:auto;white-space:nowrap;max-width:100%;flex-wrap:nowrap;-webkit-overflow-scrolling:touch}
+  main{padding:10px!important}
+  .card{overflow-x:auto}
+  table{font-size:13px}
+}
+</style>
+</head>
+<body>
+<div id="boot"><div class="box">
+  <h2>Finanzas</h2>
+  <div id="bootMsg">Cargando…</div>
+  <div class="barra"><i id="bootBar"></i></div>
+  <form id="bootForm" hidden>
+    <small>Primera vez en este equipo: conecta tu repositorio privado de GitHub.</small>
+    <input id="fRepo" placeholder="usuario/repositorio" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+    <input id="fTok" type="password" placeholder="Token de GitHub (github_pat_…)" autocomplete="off" required>
+    <button type="submit">Conectar</button>
+    <small>El token queda guardado solo en este navegador.</small>
+  </form>
+  <div class="err" id="bootErr"></div>
+</div></div>
+<script>
+"use strict";
+/* Finanzas web: lee el repo privado (API de GitHub), corre motor/fin.py en Pyodide y guarda cada cambio
+   como un commit. Este archivo no contiene datos: todo llega del repo con el token de este navegador. */
+const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/";
+const RAMA = "main";
+const CARGAR = p => /^(app|motor|datos|ibkr|cierres)\//.test(p) || p === "log/cambios.jsonl";
+const DATOS = p => /^(datos|ibkr|cierres)\//.test(p) || p === "log/cambios.jsonl" || p === "motor/config.json";
+const SOLO_MAC = { "/api/tc_binance": "El TC de Binance se actualiza desde la Mac (Binance no deja hacerlo desde el navegador).",
+  "/api/ibkr_conectar": "IBKR se conecta desde la Mac.", "/api/ibkr_desconectar": "IBKR se conecta desde la Mac.",
+  "/api/ibkr_traer": "IBKR se trae desde la Mac." };
+const DEV = new URLSearchParams(location.search).get("dev");   // pruebas locales: ?dev=<carpeta servida>
+const $b = id => document.getElementById(id);
+const bootMsg = (t, pct) => { $b("bootMsg").textContent = t; if (pct != null) $b("bootBar").style.width = pct + "%"; };
+const dec = new TextDecoder(), enc = new TextEncoder();
+
+/* ---------------- GitHub ---------------- */
+const GH = { repo: localStorage.getItem("fin_gh_repo"), token: localStorage.getItem("fin_gh_token"), head: null, arbol: {} };
+async function gh(ruta, opt = {}) {
+  const r = await fetch("https://api.github.com/repos/" + GH.repo + ruta, Object.assign({ cache: "no-store" }, opt, {
+    headers: { Authorization: "Bearer " + GH.token, Accept: "application/vnd.github+json",
+               "X-GitHub-Api-Version": "2022-11-28", ...(opt.body ? { "Content-Type": "application/json" } : {}) } }));
+  if (r.status === 401 || r.status === 403 && !r.headers.get("x-ratelimit-remaining")) throw Object.assign(new Error("El token no sirve o venció."), { token: true });
+  if (r.status === 404 && ruta.startsWith("/git/ref")) throw Object.assign(new Error("No encuentro el repositorio (¿nombre o permisos del token?)."), { token: true });
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error("GitHub: " + (j.message || r.status)), { status: r.status }); }
+  return r.json();
+}
+const FUENTE = DEV ? {
+  async head() { return (await (await fetch(DEV + "/manifest.json", { cache: "no-store" })).json()).head; },
+  async arbol() { const m = await (await fetch(DEV + "/manifest.json", { cache: "no-store" })).json(); return m.files; },
+  async blob(e) { return new Uint8Array(await (await fetch(DEV + "/" + e.path, { cache: "no-store" })).arrayBuffer()); },
+  async commit(cambios, msg) { console.log("[dev] commit", msg, cambios.map(c => c.path)); window.DEV_COMMITS = (window.DEV_COMMITS || []).concat([{ msg, paths: cambios.map(c => c.path) }]); return GH.head; },
+} : {
+  async head() { return (await gh("/git/ref/heads/" + RAMA)).object.sha; },
+  async arbol(sha) {
+    const c = await gh("/git/commits/" + sha);
+    const t = await gh("/git/trees/" + c.tree.sha + "?recursive=1");
+    if (t.truncated) throw new Error("El repositorio es demasiado grande para leerlo entero.");
+    return t.tree.filter(e => e.type === "blob").map(e => ({ path: e.path, sha: e.sha }));
+  },
+  async blob(e) {
+    const cache = await caches.open("fin-blobs").catch(() => null), clave = "https://blob.local/" + e.sha;
+    const hit = cache && await cache.match(clave);
+    if (hit) return new Uint8Array(await hit.arrayBuffer());
+    const j = await gh("/git/blobs/" + e.sha);
+    const b = Uint8Array.from(atob(j.content.replace(/\n/g, "")), c => c.charCodeAt(0));
+    if (cache) await cache.put(clave, new Response(b));
+    return b;
+  },
+  async commit(cambios, msg) {
+    const head = await this.head();
+    if (head !== GH.head) throw Object.assign(new Error("Se cambió algo desde otro lado justo ahora."), { carrera: true });
+    const c = await gh("/git/commits/" + head);
+    const t = await gh("/git/trees", { method: "POST", body: JSON.stringify({ base_tree: c.tree.sha,
+      tree: cambios.map(x => x.texto == null ? { path: x.path, mode: "100644", type: "blob", sha: null }
+                                             : { path: x.path, mode: "100644", type: "blob", content: x.texto }) }) });
+    const n = await gh("/git/commits", { method: "POST", body: JSON.stringify({ message: msg, tree: t.sha, parents: [head] }) });
+    await gh("/git/refs/heads/" + RAMA, { method: "PATCH", body: JSON.stringify({ sha: n.sha }) });
+    return n.sha;
+  },
+};
+
+async function enLotes(xs, n, fn) { const out = []; let i = 0;
+  await Promise.all(Array.from({ length: n }, async () => { while (i < xs.length) { const k = i++; out[k] = await fn(xs[k], k); } }));
+  return out; }
+
+/* ---------------- archivos ---------------- */
+const ARCH = {};   // path -> Uint8Array (lo que está en GitHub en GH.head)
+async function bajarTodo() {
+  GH.head = await FUENTE.head();
+  const lista = (await FUENTE.arbol(GH.head)).filter(e => CARGAR(e.path));
+  let n = 0;
+  await enLotes(lista, 8, async e => { ARCH[e.path] = await FUENTE.blob(e); GH.arbol[e.path] = e.sha;
+    bootMsg("Leyendo tus datos… " + (++n) + "/" + lista.length, 10 + 40 * n / lista.length); });
+}
+
+/* ---------------- Python ---------------- */
+let PY = null;
+const FSR = "/fin/";
+function escribirFS(path, bytes) { const d = (FSR + path).replace(/\/[^/]+$/, ""); PY.FS.mkdirTree(d); PY.FS.writeFile(FSR + path, bytes); }
+function leerFS(path) { try { return PY.FS.readFile(FSR + path); } catch (_) { return null; } }
+function listarFS(dir) { const out = [];
+  const rec = rel => { let ns; try { ns = PY.FS.readdir(FSR + rel); } catch (_) { return; }
+    for (const n of ns) { if (n === "." || n === "..") continue; const r = rel + "/" + n, st = PY.FS.stat(FSR + r);
+      if (PY.FS.isDir(st.mode)) rec(r); else out.push(r); } };
+  rec(dir); return out; }
+function fotoDatos() { const m = {};
+  for (const d of ["datos", "ibkr", "cierres"]) for (const p of listarFS(d)) m[p] = dec.decode(leerFS(p));
+  for (const p of ["log/cambios.jsonl", "motor/config.json"]) { const b = leerFS(p); if (b) m[p] = dec.decode(b); }
+  return m; }
+function restaurar(m) { const ahora = fotoDatos();
+  for (const p in ahora) if (!(p in m)) PY.FS.unlink(FSR + p);
+  for (const p in m) if (ahora[p] !== m[p]) escribirFS(p, enc.encode(m[p])); }
+async function iniciarPython() {
+  bootMsg("Preparando Python… (la primera vez tarda un poco)", 55);
+  await new Promise((ok, mal) => { const s = document.createElement("script"); s.src = PYODIDE + "pyodide.js"; s.onload = ok;
+    s.onerror = () => mal(new Error("No pude bajar Pyodide (¿sin internet?).")); document.head.append(s); });
+  PY = await loadPyodide({ indexURL: PYODIDE });
+  bootMsg("Calculando…", 85);
+  for (const p in ARCH) escribirFS(p, ARCH[p]);
+  PY.runPython(`
+import os, sys, json
+os.environ["FIN_WEB"] = "1"; os.environ["FIN_FOTO"] = "1"; os.environ["FIN_SYNC"] = "0"
+sys.path.insert(0, "/fin/motor"); sys.argv = ["fin.py"]
+import fin
+def fin_web(tipo, ruta, arg):
+    try:
+        a = json.loads(arg)
+        if tipo == "get":
+            r = fin.api_get(ruta, a)
+        elif tipo == "excel":
+            p = fin.exportar_excel(aguinaldo=a.get("aguinaldo") == "1")
+            return json.dumps({"ok": {"ruta": p}})
+        else:
+            r = fin.api_post(ruta, a)
+        return json.dumps({"ok": r}, ensure_ascii=False, default=str)
+    except Exception as e:
+        return json.dumps({"error": str(e) or e.__class__.__name__}, ensure_ascii=False)
+`);
+}
+function py(tipo, ruta, arg) {
+  const j = JSON.parse(PY.globals.get("fin_web")(tipo, ruta, JSON.stringify(arg || {})));
+  if (j.error) throw new Error(j.error);
+  return j.ok;
+}
+
+/* ---------------- sincronizar con lo nuevo de GitHub ---------------- */
+let ultimoMirar = 0, avisoCodigo = false;
+async function ponerAlDia(forzar) {
+  if (!forzar && Date.now() - ultimoMirar < 20000) return;
+  ultimoMirar = Date.now();
+  const head = await FUENTE.head();
+  if (head === GH.head) return;
+  const lista = await FUENTE.arbol(head), nuevo = {};
+  for (const e of lista) if (CARGAR(e.path)) nuevo[e.path] = e.sha;
+  let codigo = false;
+  await enLotes(Object.keys(nuevo).filter(p => nuevo[p] !== GH.arbol[p]), 6, async p => {
+    if (!DATOS(p)) { codigo = true; return; }
+    ARCH[p] = await FUENTE.blob({ path: p, sha: nuevo[p] }); escribirFS(p, ARCH[p]); });
+  for (const p in GH.arbol) if (!(p in nuevo) && DATOS(p)) { try { PY.FS.unlink(FSR + p); } catch (_) {} delete ARCH[p]; }
+  for (const p in nuevo) if (DATOS(p) || !codigo) GH.arbol[p] = nuevo[p];
+  GH.head = head;
+  if (codigo && !avisoCodigo) { avisoCodigo = true; chip("↻ app nueva: recarga", true); }
+}
+
+/* ---------------- api() de la app ---------------- */
+let cola = Promise.resolve();
+function FIN_API(path, body) {
+  const u = new URL(path, "http://x/"), q = Object.fromEntries(u.searchParams);
+  if (!body) return (async () => { try { await ponerAlDia(false); } catch (e) { chip("⚠ sin conexión", true); }
+                                   return py("get", u.pathname, q); })();
+  if (SOLO_MAC[u.pathname]) return Promise.reject(new Error(SOLO_MAC[u.pathname]));
+  const paso = cola.then(() => guardar(u.pathname, body));   // una escritura a la vez
+  cola = paso.catch(() => {});
+  return paso;
+}
+async function guardar(ruta, body) {
+  chip("☁ guardando…");
+  try { await ponerAlDia(true); }
+  catch (e) { chip("⚠ sin conexión", true); throw new Error("Sin conexión con GitHub: no se guardó nada."); }
+  const antes = fotoDatos();
+  let res;
+  try { res = py("post", ruta, body); }
+  catch (e) { restaurar(antes); chip("☁ al día"); throw e; }
+  const despues = fotoDatos(), cambios = [];
+  for (const p in despues) if (despues[p] !== antes[p]) cambios.push({ path: p, texto: despues[p] });
+  for (const p in antes) if (!(p in despues)) cambios.push({ path: p, texto: null });
+  if (!cambios.length) { chip("☁ al día"); return res; }
+  try {
+    GH.head = await FUENTE.commit(cambios, "web: " + ruta.replace("/api/", "") + (body.accion ? ":" + body.accion : ""));
+    for (const c of cambios) { if (c.texto == null) { delete ARCH[c.path]; delete GH.arbol[c.path]; } else { ARCH[c.path] = enc.encode(c.texto); GH.arbol[c.path] = null; } }
+    chip("☁ guardado " + new Date().toTimeString().slice(0, 5));
+    return res;
+  } catch (e) {
+    restaurar(antes);
+    if (e.carrera) { ultimoMirar = 0; await ponerAlDia(true).catch(() => {}); }
+    chip("⚠ no se guardó", true);
+    throw new Error((e.carrera ? e.message + " Ya traje lo nuevo: repite el cambio." : "No se guardó en GitHub: " + e.message));
+  }
+}
+function chip(t, mal) { const c = document.querySelector(".gh-chip"); if (!c) return;
+  c.textContent = t; c.classList.toggle("mal", !!mal);
+  c.title = "Tus datos viven en GitHub (" + GH.repo + "). Cada cambio aquí es un commit; la Mac lo trae sola."; }
+async function excel(aguinaldo) {
+  try { const r = py("excel", "", { aguinaldo: aguinaldo ? "1" : "0" });
+    const b = new Blob([PY.FS.readFile(r.ruta)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(b);
+    a.download = "Finanzas " + new Date().toISOString().slice(0, 10) + ".xlsx"; a.click(); }
+  catch (e) { toast("No pude armar el Excel: " + e.message, { ms: 5000 }); }
+}
+
+/* ---------------- montar la app (app/index.html del repo) ---------------- */
+function montarApp() {
+  const html = dec.decode(ARCH["app/index.html"]);
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const css = document.createElement("style"); css.textContent = dec.decode(ARCH["app/estilo.css"]);
+  document.head.prepend(css);
+  if (ARCH["app/icon.png"]) { const url = URL.createObjectURL(new Blob([ARCH["app/icon.png"]], { type: "image/png" }));
+    for (const rel of ["icon", "apple-touch-icon"]) { const l = document.createElement("link"); l.rel = rel; l.href = url; document.head.append(l); } }
+  const scripts = [...doc.body.querySelectorAll("script[src]")].map(s => "app/" + s.getAttribute("src").replace(/^\/a\//, ""));
+  doc.body.querySelectorAll("script").forEach(s => s.remove());
+  const cont = document.createElement("div"); cont.innerHTML = doc.body.innerHTML;
+  document.body.prepend(...cont.childNodes);
+  const correr = t => { const s = document.createElement("script"); s.textContent = t; document.body.append(s); };
+  for (const p of scripts) {
+    if (p === "app/main.js") {
+      correr(`api = (path, body) => FIN_API(path, body);
+        const _f0 = window.fetch.bind(window);
+        window.fetch = (u, o) => String(u).startsWith("/api/") ? Promise.resolve(new Response('{"ok":true}', {headers:{"Content-Type":"application/json"}})) : _f0(u, o);`);
+    }
+    if (!ARCH[p]) throw new Error("Falta " + p + " en el repositorio.");
+    correr(dec.decode(ARCH[p]));
+  }
+  $b("mExcel").onclick = () => { $b("menuPop").classList.remove("on"); excel(AGUINALDO); };
+  const c = document.createElement("span"); c.className = "chip gh-chip"; $b("hoyTxt").before(c); chip("☁ al día");
+  const b = document.createElement("button"); b.textContent = "🔌 Desconectar este equipo";
+  b.onclick = () => { localStorage.removeItem("fin_gh_token"); caches.delete("fin-blobs").finally(() => location.reload()); };
+  $b("menuPop").append(b);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && E)
+    ponerAlDia(false).then(() => recargar()).catch(() => chip("⚠ sin conexión", true)); });
+}
+
+/* ---------------- arranque ---------------- */
+async function arrancar() {
+  $b("bootErr").textContent = "";
+  try {
+    await bajarTodo();
+    await iniciarPython();
+    montarApp();
+    $b("boot").remove();
+  } catch (e) {
+    console.error(e);
+    $b("bootErr").textContent = e.message || String(e);
+    if (e.token) pedirToken();
+  }
+}
+function pedirToken() {
+  const f = $b("bootForm"); f.hidden = false; bootMsg("", 0);
+  $b("fRepo").value = GH.repo || "";
+  f.onsubmit = ev => { ev.preventDefault();
+    GH.repo = $b("fRepo").value.trim().replace(/^https:\/\/github.com\//, "").replace(/\/$/, "");
+    GH.token = $b("fTok").value.trim();
+    localStorage.setItem("fin_gh_repo", GH.repo); localStorage.setItem("fin_gh_token", GH.token);
+    f.hidden = true; arrancar(); };
+}
+if (DEV || (GH.repo && GH.token)) arrancar(); else pedirToken();
+</script>
+</body>
+</html>
