@@ -19,6 +19,8 @@
   background:transparent;color:inherit}
 #boot button{font-size:16px;padding:12px;border-radius:10px;border:0;background:#4f46e5;color:#fff;cursor:pointer}
 #boot small{opacity:.7}
+#bootForm{display:flex;flex-direction:column;gap:10px}
+#bootForm[hidden]{display:none}
 #boot .err{color:#d33}
 #boot .barra{height:4px;border-radius:2px;background:#8883;overflow:hidden}
 #boot .barra i{display:block;height:100%;width:0;background:#4f46e5;transition:width .2s}
@@ -288,7 +290,8 @@ async function arrancar() {
 }
 function pedirToken() {
   const f = $b("bootForm"); f.hidden = false; bootMsg("", 0);
-  $b("fRepo").value = GH.repo || "";
+  const dueno = location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] + "/finanzas" : "";
+  $b("fRepo").value = GH.repo || dueno;
   f.onsubmit = ev => { ev.preventDefault();
     GH.repo = $b("fRepo").value.trim().replace(/^https:\/\/github.com\//, "").replace(/\/$/, "");
     GH.token = $b("fTok").value.trim();
