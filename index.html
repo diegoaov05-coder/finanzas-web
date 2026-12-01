@@ -75,7 +75,14 @@ async function gh(ruta, opt = {}) {
     headers: { Authorization: "Bearer " + GH.token, Accept: "application/vnd.github+json",
                "X-GitHub-Api-Version": "2022-11-28", ...(opt.body ? { "Content-Type": "application/json" } : {}) } }));
   if (r.status === 401 || r.status === 403 && !r.headers.get("x-ratelimit-remaining")) throw Object.assign(new Error("El token no sirve o venció."), { token: true });
-  if (r.status === 404 && ruta.startsWith("/git/ref")) throw Object.assign(new Error("No encuentro el repositorio (¿nombre o permisos del token?)."), { token: true });
+  if (r.status === 404 && ruta.startsWith("/git/ref")) {
+    const v = await fetch("https://api.github.com/repos/" + GH.repo, { cache: "no-store",
+      headers: { Authorization: "Bearer " + GH.token, Accept: "application/vnd.github+json" } }).catch(() => null);
+    const msg = v && v.ok
+      ? "El token ve el repositorio pero no puede leer su contenido: en GitHub edita el token y pon Contents = Read and write."
+      : "El token no tiene acceso a " + GH.repo + ": en GitHub edita el token → Repository access → Only select repositories → marca “finanzas”.";
+    throw Object.assign(new Error(msg), { token: true });
+  }
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error("GitHub: " + (j.message || r.status)), { status: r.status }); }
   return r.json();
 }
