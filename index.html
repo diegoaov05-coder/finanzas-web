@@ -2,310 +2,423 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#17191e">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Finanzas">
 <title>Finanzas</title>
-<script>document.documentElement.dataset.theme = localStorage.getItem("fin_tema") || "light";</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="iconos/favicon-32.png">
+<link rel="apple-touch-icon" href="iconos/apple-touch-icon-180.png">
+<script>
+/* Vigía: va solo y primero, para que una versión nueva entre aunque el resto de la página falle. */
+(function(){ var S = navigator.serviceWorker; window.FIN_OCUPADO = function(){ return false; };
+  addEventListener("beforeinstallprompt", function(e){ e.preventDefault(); window.FIN_INSTALAR = e; document.dispatchEvent(new Event("fin-instalable")); });
+  if(!S) return; var habia = !!S.controller, ya = false;
+  S.addEventListener("controllerchange", function(){ if(!habia){ habia = true; return; } if(ya) return; ya = true; location.reload(); });
+  S.addEventListener("message", function(e){ if(!e.data || e.data.tipo !== "hay-version") return; var libre = !window.FIN_OCUPADO();
+    e.ports[0].postMessage(libre ? "ya" : "luego"); if(!libre) document.dispatchEvent(new Event("fin-version")); });
+  S.register("sw.js", {updateViaCache: "none"}).then(function(r){ window.FIN_SW = r;
+    var mirar = function(){ r.update().catch(function(){}); };
+    addEventListener("pageshow", mirar); document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "visible") mirar(); }); setInterval(mirar, 1800000);
+    setInterval(function(){ if(r.waiting && !window.FIN_OCUPADO()) r.waiting.postMessage("activar"); }, 3000); }).catch(function(){}); })();
+/* tema: el elegido o el del equipo; la barra del sistema toma el color de fondo de la app */
+(function(){ var d = document.documentElement; d.dataset.theme = localStorage.getItem("fin_tema") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); })();
+</script>
 <style>
-#boot{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;
-  background:#f6f7fb;color:#1d2433;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-[data-theme=dark] #boot{background:#151b27;color:#e6e9f2}
-#boot .box{max-width:380px;width:100%;text-align:center;display:flex;flex-direction:column;gap:12px}
-#boot h2{margin:0}
-#boot input{font-size:16px;padding:11px;border-radius:10px;border:1px solid #8886;width:100%;box-sizing:border-box;
-  background:transparent;color:inherit}
-#boot button{font-size:16px;padding:12px;border-radius:10px;border:0;background:#4f46e5;color:#fff;cursor:pointer}
-#boot small{opacity:.7}
-#bootForm{display:flex;flex-direction:column;gap:10px}
-#bootForm[hidden]{display:none}
-#boot .err{color:#d33}
-#boot .barra{height:4px;border-radius:2px;background:#8883;overflow:hidden}
-#boot .barra i{display:block;height:100%;width:0;background:#4f46e5;transition:width .2s}
-.gh-chip{font-size:12px;white-space:nowrap}
-.gh-chip.mal{background:#d331;color:#d33}
+#boot[hidden]{display:none}
+#boot{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;background:#17191e;color:#f4f5f7;font:500 15px/1.45 "Avenir Next",-apple-system,Roboto,"Segoe UI",sans-serif;text-align:center}
+#boot .box{width:100%;max-width:320px;display:flex;flex-direction:column;align-items:center;gap:14px}
+#boot b{font-size:26px;font-weight:800} #bootMsg{color:#a9afba;min-height:1.45em}
+#boot .barra{width:200px;height:4px;border-radius:2px;background:#3a3e46;overflow:hidden;visibility:hidden} #boot .barra.on{visibility:visible} #boot .barra i{display:block;height:100%;width:0;background:#f7bc16;transition:width .2s}
+#bootErr{color:#ffb4a8} #boot button{min-height:48px;padding:0 22px;border:0;border-radius:24px;background:#f4f5f7;color:#17191e;font:inherit;font-weight:800;font-size:16px}
+#con{--b:#dfe2e6;--c:#fff;--t:#17191e;--m:#4f5662;--r:#d5d9df;--malo:#b3261e;--malof:#fae1dd;--sello:#17191e;position:fixed;inset:0;z-index:9998;overflow:auto;background:var(--b);color:var(--t);font:500 15px/1.4 "Avenir Next",-apple-system,Roboto,"Segoe UI",sans-serif;
+  padding:calc(env(safe-area-inset-top) + 14px) 12px calc(env(safe-area-inset-bottom) + 24px)}
+[data-theme=dark] #con{--b:#16171b;--c:#24262c;--t:#f0f1f4;--m:#aab1bd;--r:#3a3e46;--malo:#ffb4a8;--malof:#4a2320;--sello:#24262c}
+#con *{box-sizing:border-box;margin:0} #con[hidden],#con [hidden]{display:none!important} #con .col{max-width:400px;margin:0 auto}
+#con .cab{text-align:center;margin:6px 0 14px} #con .cab svg{display:block;margin:0 auto} #con .cab h1{font-size:24px;font-weight:800;margin-top:6px} #con .cab rect{fill:var(--sello)}
+#con .tar{background:var(--c);border-radius:14px;padding:14px;margin-bottom:10px} #con h2{font-size:17px;font-weight:800;margin-bottom:4px} #con p,#con small{color:var(--m);font-size:13.5px}
+#con label{display:block;color:var(--m);font-weight:700;font-size:13px;margin-top:12px} #con .fila{display:flex;gap:8px}
+#con input{display:block;width:100%;min-width:0;min-height:48px;margin-top:4px;border:1.5px solid var(--r);border-radius:12px;padding:0 14px;background:var(--c);color:var(--t);font:inherit;font-weight:600;font-size:16px}
+#fTok{-webkit-text-security:disc}
+#con button,#con a.bot{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border-radius:24px;border:1.5px solid var(--r);background:var(--c);color:var(--t);font:inherit;font-weight:800;font-size:16px;padding:0 18px;text-decoration:none;cursor:pointer}
+#con .fila button{width:auto;margin-top:4px;font-size:14px;padding:0 16px} #con .p{background:var(--t);border-color:var(--t);color:var(--c);margin:12px 0 8px} #con button:disabled{opacity:.6}
+#con .malo{background:var(--malof);color:var(--malo);border-left:4px solid var(--malo);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-weight:700;font-size:13.5px}
+#con ol{list-style:none;padding:0} #con li{display:flex;gap:12px;align-items:center;min-height:56px;padding:8px 0;border-top:1px solid var(--r);font-weight:700;line-height:1.3} #con li:first-child{border-top:0}
+#con li>i{flex:none;width:36px;height:36px;border-radius:18px;background:var(--b);display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:800} #con li a{color:inherit} #con li em{display:block;font-style:normal;font-weight:500;color:var(--m);font-size:13px}
+.gh-chip{font-size:12px;white-space:nowrap;cursor:pointer} .gh-chip.mal{background:#d331;color:#d33}
 [onclick*="/api/excel"]{display:none!important}
-@media (max-width:760px){
-  header.top{flex-wrap:wrap;gap:6px;padding:8px 10px}
-  header.top h1{font-size:18px}
-  #temaSeg,#hoyTxt{display:none!important}
-  #tabs,#subtabs{overflow-x:auto;white-space:nowrap;max-width:100%;flex-wrap:nowrap;-webkit-overflow-scrolling:touch}
-  main{padding:10px!important}
-  .card{overflow-x:auto}
-  table{font-size:13px}
-}
 </style>
 </head>
 <body>
 <div id="boot"><div class="box">
-  <h2>Finanzas</h2>
-  <div id="bootMsg">Cargando…</div>
-  <div class="barra"><i id="bootBar"></i></div>
-  <form id="bootForm" hidden>
-    <small>Primera vez en este equipo: conecta tu repositorio privado de GitHub.</small>
-    <input id="fRepo" placeholder="usuario/repositorio" autocomplete="off" autocapitalize="off" spellcheck="false" required>
-    <input id="fTok" type="password" placeholder="Token de GitHub (github_pat_…)" autocomplete="off" required>
-    <button type="submit">Conectar</button>
-    <small>El token queda guardado solo en este navegador.</small>
-  </form>
-  <div class="err" id="bootErr"></div>
+  <svg width="60" height="60" viewBox="6 6 20 20" aria-hidden="true"><circle cx="16" cy="16" r="10" fill="#f4f5f7"/><path d="M16 6A10 10 0 0 1 16 26Z" fill="#f7bc16"/><path d="M16 11A5 5 0 0 1 16 21Z" fill="#c6362b"/></svg>
+  <b>Finanzas</b><div id="bootMsg" role="status"></div><div class="barra"><i id="bootBar"></i></div>
+  <div id="bootErr" role="alert"></div><button id="bootOtra" hidden>Reintentar</button><button id="bootRep" hidden>Reparar la app</button>
+</div></div>
+<div id="con" hidden><div class="col">
+  <div class="cab"><svg width="64" height="64" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><circle cx="16" cy="16" r="10" fill="#f4f5f7"/><path d="M16 6A10 10 0 0 1 16 26Z" fill="#f7bc16"/><path d="M16 11A5 5 0 0 1 16 21Z" fill="#c6362b"/></svg><h1>Finanzas</h1></div>
+  <div id="conInst" hidden>
+    <div class="tar"><h2>Ponla como app</h2><p id="iTxt"></p><button class="p" id="iBtn" hidden>Instalar Finanzas</button><ol id="iPasos"></ol></div>
+    <button class="p" id="iYa">Entendido</button></div>
+  <div id="conForm" hidden>
+    <div class="malo" id="conMal" role="alert" hidden></div>
+    <div class="tar" id="conPasos" hidden><h2>Qué hacer</h2><ol>
+      <li><i>1</i><span><a id="conGit" target="_blank" rel="noopener noreferrer">Crea un token nuevo en GitHub</a><em>Solo tú: nunca lo mandes por chat.</em></span></li>
+      <li><i>2</i><span>«Only select repositories» y marca solo <span id="conRepo">tu repositorio</span><em>Permiso «Contents»: Read and write.</em></span></li>
+      <li><i>3</i><span>Cópialo y pégalo aquí abajo<em>Tus datos y lo que estabas escribiendo siguen ahí.</em></span></li></ol></div>
+    <form class="tar" id="bootForm" autocomplete="off"><h2 id="conTit">Primera vez en este celular</h2><p>Conecta tu repositorio privado de GitHub.</p>
+      <label>Repositorio<input id="fRepo" placeholder="usuario/repositorio" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+      <label for="fTok">Token de GitHub</label><div class="fila"><input id="fTok" type="text" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" required><button type="button" id="fPegar">Pegar</button></div>
+      <button class="p" type="submit" id="fOk">Conectar</button><small>El token queda guardado solo en este celular.</small></form>
+    <button id="conVolver" hidden>Volver a la app</button></div>
 </div></div>
 <script>
+(() => {   // todo adentro: los nombres de aquí no chocan con los de la app
 "use strict";
-/* Finanzas web: lee el repo privado (API de GitHub), corre motor/fin.py en Pyodide y guarda cada cambio
-   como un commit. Este archivo no contiene datos: todo llega del repo con el token de este navegador. */
-const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/";
-const RAMA = "main";
+/* Finanzas web: lee el repo privado (API de GitHub), corre motor/fin.py en un hilo aparte (obrero.js) y guarda cada cambio
+   como un commit. Este archivo es público y no contiene datos: todo llega del repo con el token de este equipo.
+   Los datos y el token quedan en este equipo (IndexedDB y localStorage); el ayudante sin conexión (sw.js) solo guarda estos archivos públicos. */
+const VERSION = "9ec29eaef3", RAMA = "main";
 const CARGAR = p => /^(app|motor|datos|ibkr|cierres)\//.test(p) || p === "log/cambios.jsonl";
 const DATOS = p => /^(datos|ibkr|cierres)\//.test(p) || p === "log/cambios.jsonl" || p === "motor/config.json";
 const SOLO_MAC = { "/api/tc_binance": "El TC de Binance se actualiza desde la Mac (Binance no deja hacerlo desde el navegador).",
   "/api/ibkr_conectar": "IBKR se conecta desde la Mac.", "/api/ibkr_desconectar": "IBKR se conecta desde la Mac.",
-  "/api/ibkr_traer": "IBKR se trae desde la Mac." };
-const DEV = new URLSearchParams(location.search).get("dev");   // pruebas locales: ?dev=<carpeta servida>
-const $b = id => document.getElementById(id);
-const bootMsg = (t, pct) => { $b("bootMsg").textContent = t; if (pct != null) $b("bootBar").style.width = pct + "%"; };
-const dec = new TextDecoder(), enc = new TextEncoder();
+  "/api/ibkr_traer": "IBKR se trae desde la Mac.", "/api/imagen": "Las fotos se suben desde la Mac." };
+const PARAM = new URLSearchParams(location.search);
+/* Pruebas: SOLO en este mismo equipo. En la página publicada estos parámetros no hacen nada (si no, un enlace con trampa podría cargar otro código). */
+const LOCAL = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+if (LOCAL && PARAM.get("api")) localStorage.setItem("fin_api_prueba", PARAM.get("api"));
+const API = LOCAL && localStorage.getItem("fin_api_prueba") ? new URL(localStorage.getItem("fin_api_prueba"), location.origin).href : "https://api.github.com";
+const MOTOR_DE = LOCAL && PARAM.get("motor") || localStorage.getItem("fin_motor_prueba") && LOCAL && localStorage.getItem("fin_motor_prueba") || null;
+if (LOCAL && PARAM.get("motor")) localStorage.setItem("fin_motor_prueba", PARAM.get("motor"));
+const $b = id => document.getElementById(id), dec = new TextDecoder(), enc = new TextEncoder(), dormir = ms => new Promise(r => setTimeout(r, ms));
+const bootMsg = (t, pct) => { if (!$b("boot")) return; $b("bootMsg").textContent = t; if (pct != null) { $b("bootBar").style.width = pct + "%"; $b("bootBar").parentElement.classList.add("on"); } };
+const falla = (msg, x) => Object.assign(new Error(msg), x);
 
-/* ---------------- GitHub ---------------- */
-const GH = { repo: localStorage.getItem("fin_gh_repo"), token: localStorage.getItem("fin_gh_token"), head: null, arbol: {} };
-async function gh(ruta, opt = {}) {
-  const r = await fetch("https://api.github.com/repos/" + GH.repo + ruta, Object.assign({ cache: "no-store" }, opt, {
-    headers: { Authorization: "Bearer " + GH.token, Accept: "application/vnd.github+json",
-               "X-GitHub-Api-Version": "2022-11-28", ...(opt.body ? { "Content-Type": "application/json" } : {}) } }));
-  if (r.status === 401 || r.status === 403 && !r.headers.get("x-ratelimit-remaining")) throw Object.assign(new Error("El token no sirve o venció."), { token: true });
-  if (r.status === 404 && ruta.startsWith("/git/ref")) {
-    const v = await fetch("https://api.github.com/repos/" + GH.repo, { cache: "no-store",
-      headers: { Authorization: "Bearer " + GH.token, Accept: "application/vnd.github+json" } }).catch(() => null);
-    const msg = v && v.ok
-      ? "El token ve el repositorio pero no puede leer su contenido: en GitHub edita el token y pon Contents = Read and write."
-      : "El token no tiene acceso a " + GH.repo + ": en GitHub edita el token → Repository access → Only select repositories → marca “finanzas”.";
-    throw Object.assign(new Error(msg), { token: true });
-  }
-  if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error("GitHub: " + (j.message || r.status)), { status: r.status }); }
-  return r.json();
-}
-const FUENTE = DEV ? {
-  async head() { return (await (await fetch(DEV + "/manifest.json", { cache: "no-store" })).json()).head; },
-  async arbol() { const m = await (await fetch(DEV + "/manifest.json", { cache: "no-store" })).json(); return m.files; },
-  async blob(e) { return new Uint8Array(await (await fetch(DEV + "/" + e.path, { cache: "no-store" })).arrayBuffer()); },
-  async commit(cambios, msg) { console.log("[dev] commit", msg, cambios.map(c => c.path)); window.DEV_COMMITS = (window.DEV_COMMITS || []).concat([{ msg, paths: cambios.map(c => c.path) }]); return GH.head; },
-} : {
-  async head() { return (await gh("/git/ref/heads/" + RAMA)).object.sha; },
-  async arbol(sha) {
-    const c = await gh("/git/commits/" + sha);
-    const t = await gh("/git/trees/" + c.tree.sha + "?recursive=1");
-    if (t.truncated) throw new Error("El repositorio es demasiado grande para leerlo entero.");
-    return t.tree.filter(e => e.type === "blob").map(e => ({ path: e.path, sha: e.sha }));
-  },
-  async blob(e) {
-    const cache = await caches.open("fin-blobs").catch(() => null), clave = "https://blob.local/" + e.sha;
-    const hit = cache && await cache.match(clave);
-    if (hit) return new Uint8Array(await hit.arrayBuffer());
-    const j = await gh("/git/blobs/" + e.sha);
-    const b = Uint8Array.from(atob(j.content.replace(/\n/g, "")), c => c.charCodeAt(0));
-    if (cache) await cache.put(clave, new Response(b));
-    return b;
-  },
-  async commit(cambios, msg) {
-    const head = await this.head();
-    if (head !== GH.head) throw Object.assign(new Error("Se cambió algo desde otro lado justo ahora."), { carrera: true });
-    const c = await gh("/git/commits/" + head);
-    const t = await gh("/git/trees", { method: "POST", body: JSON.stringify({ base_tree: c.tree.sha,
-      tree: cambios.map(x => x.texto == null ? { path: x.path, mode: "100644", type: "blob", sha: null }
-                                             : { path: x.path, mode: "100644", type: "blob", content: x.texto }) }) });
-    const n = await gh("/git/commits", { method: "POST", body: JSON.stringify({ message: msg, tree: t.sha, parents: [head] }) });
-    await gh("/git/refs/heads/" + RAMA, { method: "PATCH", body: JSON.stringify({ sha: n.sha }) });
-    return n.sha;
-  },
+/* ---------------- lo que queda en el equipo (IndexedDB) ---------------- */
+const BD = { bd: null,
+  async abrir() { if (BD.bd) return BD.bd;
+    BD.bd = await new Promise((ok, mal) => { const r = indexedDB.open("finanzas", 1); r.onupgradeneeded = () => { r.result.createObjectStore("archivos", { keyPath: "path" }); r.result.createObjectStore("kv"); }; r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); r.onblocked = () => mal(new Error("bloqueada")); });
+    BD.bd.onversionchange = () => BD.bd.close(); return BD.bd; },
+  async tx(modo, fn) { const bd = await BD.abrir(); return new Promise((ok, mal) => { const t = bd.transaction(["archivos", "kv"], modo, { durability: "strict" }); let v; t.oncomplete = () => ok(v && "result" in v ? v.result : v); t.onerror = t.onabort = () => mal(t.error || new Error("no se pudo guardar en el equipo")); v = fn(t.objectStore("archivos"), t.objectStore("kv")); }); },
+  async leer() { const out = {}; await BD.tx("readonly", (a, k) => { a.getAll().onsuccess = e => out.archivos = e.target.result; k.get("meta").onsuccess = e => out.meta = e.target.result; k.get("respuestas").onsuccess = e => out.respuestas = e.target.result; }); return out; },
+  /* todo en una sola operación: o queda la foto nueva entera, o queda la anterior */
+  async foto(tocados, borrados) { try { await BD.tx("readwrite", (a, k) => { k.get("meta").onsuccess = e => { const m = e.target.result;
+      if (!m || m.head !== BD.head) { a.clear(); for (const p in ARCH) a.put({ path: p, sha: GH.arbol[p], bytes: ARCH[p] }); }   // otra ventana escribió en medio: se guarda completa
+      else { for (const p of tocados) a.put({ path: p, sha: GH.arbol[p], bytes: ARCH[p] }); for (const p of borrados) a.delete(p); }
+      k.put({ head: GH.head, visto: GH.visto, repo: GH.repo }, "meta"); }; }); BD.head = GH.head; } catch (e) { console.warn("No pude guardar la copia en el equipo:", e.message); } },
+  visto: () => BD.tx("readwrite", (a, k) => { k.get("meta").onsuccess = e => { const m = e.target.result; if (m && m.head === GH.head) k.put(Object.assign(m, { visto: GH.visto }), "meta"); }; }).catch(() => {}),
+  poner: (clave, v) => BD.tx("readwrite", (a, k) => { k.put(v, clave); }).catch(() => {}),
+  async borrar() { try { if (BD.bd) BD.bd.close(); } catch (_) {} BD.bd = null; BD.head = null; await new Promise(ok => { const r = indexedDB.deleteDatabase("finanzas"); r.onsuccess = r.onerror = r.onblocked = ok; }); },
 };
 
-async function enLotes(xs, n, fn) { const out = []; let i = 0;
-  await Promise.all(Array.from({ length: n }, async () => { while (i < xs.length) { const k = i++; out[k] = await fn(xs[k], k); } }));
-  return out; }
-
-/* ---------------- archivos ---------------- */
-const ARCH = {};   // path -> Uint8Array (lo que está en GitHub en GH.head)
-async function bajarTodo() {
-  GH.head = await FUENTE.head();
-  const lista = (await FUENTE.arbol(GH.head)).filter(e => CARGAR(e.path));
-  let n = 0;
-  await enLotes(lista, 8, async e => { ARCH[e.path] = await FUENTE.blob(e); GH.arbol[e.path] = e.sha;
-    bootMsg("Leyendo tus datos… " + (++n) + "/" + lista.length, 10 + 40 * n / lista.length); });
+/* ---------------- GitHub ---------------- */
+const GH = { repo: localStorage.getItem("fin_gh_repo"), token: localStorage.getItem("fin_gh_token"), head: null, tree: null, arbol: {}, visto: 0 };
+async function gh(ruta, opt = {}, con = GH) {
+  const pedir = u => { const c = new AbortController(), t = setTimeout(() => c.abort(), opt.method ? 25000 : 15000);
+    return fetch(API + "/repos/" + con.repo + u, Object.assign({ cache: "no-store", credentials: "omit", signal: c.signal }, u === ruta ? opt : {}, { headers: { Authorization: "Bearer " + con.token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(u === ruta && opt.body ? { "Content-Type": "application/json" } : {}) } }))
+      .catch(() => { throw falla("Sin conexión con GitHub.", { red: true }); }).finally(() => clearTimeout(t)); };
+  const r = await pedir(ruta);
+  if (r.status === 401 || r.status === 403 && !r.headers.get("x-ratelimit-remaining")) throw falla("El token no sirve o venció.", { token: true });
+  if (r.status === 404 && ruta.startsWith("/git/ref")) { const v = await pedir("").catch(() => null);
+    throw falla(v && v.ok ? "El token ve el repositorio pero no puede leer su contenido: en GitHub edita el token y pon Contents = Read and write."
+      : "El token no tiene acceso a " + con.repo + ": en GitHub edita el token → Repository access → Only select repositories → marca “" + con.repo.split("/").pop() + "”.", { token: true }); }
+  if (r.status === 403) { const j = await r.json().catch(() => ({})); throw /not accessible/i.test(j.message || "") ? falla("El token no puede escribir: en GitHub edita el token y pon Contents = Read and write.", { token: true }) : falla("GitHub: " + (j.message || 403), { red: true }); }
+  if (r.status >= 500) throw falla("GitHub no responde bien ahora (" + r.status + ").", { red: true });
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw falla("GitHub: " + (j.message || r.status), { status: r.status }); }
+  return r.json().catch(() => { throw falla("Sin conexión con GitHub.", { red: true }); });
 }
+const sha1 = async b => { const c = enc.encode("blob " + b.length + "\0"), t = new Uint8Array(c.length + b.length); t.set(c); t.set(b, c.length); return [...new Uint8Array(await crypto.subtle.digest("SHA-1", t))].map(x => x.toString(16).padStart(2, "0")).join(""); };
+const FUENTE = {
+  async head(con) { return (await gh("/git/ref/heads/" + RAMA, {}, con)).object.sha; },
+  async arbol(sha) { const c = await gh("/git/commits/" + sha), t = await gh("/git/trees/" + c.tree.sha + "?recursive=1");
+    if (t.truncated) throw new Error("El repositorio es demasiado grande para leerlo entero.");
+    return { tree: c.tree.sha, lista: t.tree.filter(e => e.type === "blob" && CARGAR(e.path)).map(e => ({ path: e.path, sha: e.sha })) }; },
+  async blob(e) { const j = await gh("/git/blobs/" + e.sha), b = Uint8Array.from(atob(j.content.replace(/\n/g, "")), c => c.charCodeAt(0));
+    if (await sha1(b) !== e.sha) throw falla("Un archivo llegó incompleto.", { red: true }); return b; },
+};
+async function enLotes(xs, n, fn) { let i = 0; await Promise.all(Array.from({ length: Math.min(n, xs.length) }, async () => { while (i < xs.length) await fn(xs[i++]); })); }
 
-/* ---------------- Python ---------------- */
-let PY = null;
-const FSR = "/fin/";
-function escribirFS(path, bytes) { const d = (FSR + path).replace(/\/[^/]+$/, ""); PY.FS.mkdirTree(d); PY.FS.writeFile(FSR + path, bytes); }
-function leerFS(path) { try { return PY.FS.readFile(FSR + path); } catch (_) { return null; } }
-function listarFS(dir) { const out = [];
-  const rec = rel => { let ns; try { ns = PY.FS.readdir(FSR + rel); } catch (_) { return; }
-    for (const n of ns) { if (n === "." || n === "..") continue; const r = rel + "/" + n, st = PY.FS.stat(FSR + r);
-      if (PY.FS.isDir(st.mode)) rec(r); else out.push(r); } };
-  rec(dir); return out; }
-function fotoDatos() { const m = {};
-  for (const d of ["datos", "ibkr", "cierres"]) for (const p of listarFS(d)) m[p] = dec.decode(leerFS(p));
-  for (const p of ["log/cambios.jsonl", "motor/config.json"]) { const b = leerFS(p); if (b) m[p] = dec.decode(b); }
-  return m; }
-function restaurar(m) { const ahora = fotoDatos();
-  for (const p in ahora) if (!(p in m)) PY.FS.unlink(FSR + p);
-  for (const p in m) if (ahora[p] !== m[p]) escribirFS(p, enc.encode(m[p])); }
-async function iniciarPython() {
-  bootMsg("Preparando Python… (la primera vez tarda un poco)", 55);
-  await new Promise((ok, mal) => { const s = document.createElement("script"); s.src = PYODIDE + "pyodide.js"; s.onload = ok;
-    s.onerror = () => mal(new Error("No pude bajar Pyodide (¿sin internet?).")); document.head.append(s); });
-  PY = await loadPyodide({ indexURL: PYODIDE });
-  bootMsg("Calculando…", 85);
-  for (const p in ARCH) escribirFS(p, ARCH[p]);
-  PY.runPython(`
-import os, sys, json
-os.environ["FIN_WEB"] = "1"; os.environ["FIN_FOTO"] = "1"; os.environ["FIN_SYNC"] = "0"
-sys.path.insert(0, "/fin/motor"); sys.argv = ["fin.py"]
-import fin
-def fin_web(tipo, ruta, arg):
-    try:
-        a = json.loads(arg)
-        if tipo == "get":
-            r = fin.api_get(ruta, a)
-        elif tipo == "excel":
-            p = fin.exportar_excel(aguinaldo=a.get("aguinaldo") == "1")
-            return json.dumps({"ok": {"ruta": p}})
-        else:
-            r = fin.api_post(ruta, a)
-        return json.dumps({"ok": r}, ensure_ascii=False, default=str)
-    except Exception as e:
-        return json.dumps({"error": str(e) or e.__class__.__name__}, ensure_ascii=False)
-`);
-}
-function py(tipo, ruta, arg) {
-  const j = JSON.parse(PY.globals.get("fin_web")(tipo, ruta, JSON.stringify(arg || {})));
-  if (j.error) throw new Error(j.error);
-  return j.ok;
+/* ---------------- archivos: ARCH = lo que está en GitHub en GH.head ---------------- */
+const ARCH = {};
+/* trae solo lo que cambió. Devuelve {cambio, codigo, motor, archivos} */
+async function traer(alAvanzar) {
+  const head = await FUENTE.head(); if (head === GH.head) { GH.visto = Date.now(); if (BD.head === head) BD.visto(); else await BD.foto([], []); return { cambio: false }; }
+  const { tree, lista } = await FUENTE.arbol(head), nuevo = {}; for (const e of lista) nuevo[e.path] = e.sha;
+  const faltan = lista.filter(e => GH.arbol[e.path] !== e.sha || !ARCH[e.path]), llegan = {}; let n = 0;
+  await enLotes(faltan, 10, async e => { llegan[e.path] = await FUENTE.blob(e); if (alAvanzar) alAvanzar(++n / faltan.length); });
+  // recién con todo en la mano se cambia: nunca queda una mezcla de dos momentos
+  const sobran = Object.keys(ARCH).filter(p => !(p in nuevo)); Object.assign(ARCH, llegan); for (const p of sobran) delete ARCH[p];
+  GH.head = head; GH.tree = tree; GH.arbol = nuevo; GH.visto = Date.now(); await BD.foto(Object.keys(llegan), sobran);
+  const tocados = [...Object.keys(llegan), ...sobran], archivos = {}; for (const p of tocados) archivos[p] = ARCH[p] || null;
+  return { cambio: true, codigo: tocados.some(p => !DATOS(p)), motor: tocados.some(p => p.startsWith("motor/") && !DATOS(p)), archivos };
 }
 
-/* ---------------- sincronizar con lo nuevo de GitHub ---------------- */
-let ultimoMirar = 0, avisoCodigo = false;
-async function ponerAlDia(forzar) {
-  if (!forzar && Date.now() - ultimoMirar < 20000) return;
-  ultimoMirar = Date.now();
-  const head = await FUENTE.head();
-  if (head === GH.head) return;
-  const lista = await FUENTE.arbol(head), nuevo = {};
-  for (const e of lista) if (CARGAR(e.path)) nuevo[e.path] = e.sha;
-  let codigo = false;
-  await enLotes(Object.keys(nuevo).filter(p => nuevo[p] !== GH.arbol[p]), 6, async p => {
-    if (!DATOS(p)) { codigo = true; return; }
-    ARCH[p] = await FUENTE.blob({ path: p, sha: nuevo[p] }); escribirFS(p, ARCH[p]); });
-  for (const p in GH.arbol) if (!(p in nuevo) && DATOS(p)) { try { PY.FS.unlink(FSR + p); } catch (_) {} delete ARCH[p]; }
-  for (const p in nuevo) if (DATOS(p) || !codigo) GH.arbol[p] = nuevo[p];
-  GH.head = head;
-  if (codigo && !avisoCodigo) { avisoCodigo = true; chip("↻ app nueva: recarga", true); }
-}
+/* ---------------- el motor (obrero.js) ---------------- */
+const MOTOR = { w: null, n: 0, esp: new Map(), listo: false, espera: null, error: null,
+  crear() { if (MOTOR.w) MOTOR.w.terminate(); for (const e of MOTOR.esp.values()) e.mal(falla("El motor se reinició.", { motor: true })); MOTOR.esp.clear(); MOTOR.usado = MOTOR.listo = false; MOTOR.error = null;
+    const w = MOTOR.w = new Worker("obrero.js?v=" + VERSION);
+    w.onmessage = ({ data }) => { if (data.avance != null) return MOTOR.avance && MOTOR.avance(data.avance); const e = MOTOR.esp.get(data.id); if (!e) return; MOTOR.esp.delete(data.id); data.error != null ? e.mal(new Error(data.error)) : e.ok(data.ok); };
+    w.onerror = ev => { ev.preventDefault(); const x = falla("El motor no arrancó: " + (ev.message || "sin detalle"), { motor: true }); for (const e of MOTOR.esp.values()) e.mal(x); MOTOR.esp.clear(); }; },
+  origen: () => MOTOR_DE ? new URL(MOTOR_DE, location.origin).href : null,
+  bajar() { MOTOR.crear(); MOTOR.pedir("bajar", { origen: MOTOR.origen() }).catch(() => {}); },
+  prender() { if (!MOTOR.w || MOTOR.usado || MOTOR.error) MOTOR.crear(); MOTOR.usado = true;
+    MOTOR.espera = MOTOR.pedir("iniciar", { archivos: Object.assign({}, ARCH), origen: MOTOR.origen() }).then(() => { MOTOR.listo = true; avisar(); }, e => { MOTOR.error = e; avisar(); throw e; });
+    MOTOR.espera.catch(() => {}); return MOTOR.espera; },
+  pedir(tipo, datos) { return new Promise((ok, mal) => { const id = ++MOTOR.n; MOTOR.esp.set(id, { ok, mal }); MOTOR.w.postMessage({ id, tipo, datos }); }); } };
 
-/* ---------------- api() de la app ---------------- */
-let cola = Promise.resolve();
-function FIN_API(path, body) {
-  const u = new URL(path, "http://x/"), q = Object.fromEntries(u.searchParams);
-  if (!body) return (async () => { try { await ponerAlDia(false); } catch (e) { chip("⚠ sin conexión", true); }
-                                   return py("get", u.pathname, q); })();
-  if (SOLO_MAC[u.pathname]) return Promise.reject(new Error(SOLO_MAC[u.pathname]));
-  const paso = cola.then(() => guardar(u.pathname, body));   // una escritura a la vez
-  cola = paso.catch(() => {});
-  return paso;
+/* ---------------- estado (lo que dice la etiqueta de arriba) ---------------- */
+const EST = { fase: "abriendo", nueva: false };   // abriendo · al-dia · guardando · guardado · no-guardo · sin-conexion · token
+const poner = (fase, x = {}) => { Object.assign(EST, { fase }, x); avisar(); };
+const hora = t => new Date(t).toTimeString().slice(0, 5);
+const ETIQ = { abriendo: "Abriendo…", "al-dia": "Al día", guardando: "Guardando…", "no-guardo": "No se guardó", "sin-conexion": "Sin conexión", token: "Token vencido", mirando: "Buscando…" };
+const etiqueta = () => EST.fase === "guardado" ? "Guardado " + hora(EST.cuando) : ETIQ[EST.fase];
+function avisar() { const c = document.querySelector(".gh-chip"); if (c) { c.textContent = "☁ " + etiqueta(); c.classList.toggle("mal", ["no-guardo", "sin-conexion", "token"].includes(EST.fase)); c.title = "Tus datos viven en GitHub (" + GH.repo + "). Cada cambio aquí es un commit; la Mac lo trae sola."; }
+  document.dispatchEvent(new CustomEvent("fin-celu", { detail: window.FIN_CELU ? FIN_CELU.estado() : null })); }
+
+/* ---------------- lecturas: api() de la app ---------------- */
+let RESP = {}, VIEJO = false, MEMO = {}, MARCA = 0, A_PRUEBA = false;   // RESP: últimas respuestas (para abrir al instante) · MEMO: ya calculadas con los datos de ahora
+const hoyTxt = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const RECORDAR = r => r === "/api/estado" || r === "/api/movimientos";
+const olvidarMemo = () => { MEMO = {}; MARCA++; };
+async function leer(clave) {
+  const u = new URL(clave, "http://x/"), q = Object.fromEntries(u.searchParams), guarda = RECORDAR(u.pathname), k = hoyTxt() + clave;
+  if (!MOTOR.listo && guarda && RESP[clave]) { VIEJO = true; return JSON.parse(RESP[clave].json); }
+  await MOTOR.espera;
+  if (!guarda) return MOTOR.pedir("get", { ruta: u.pathname, arg: q });
+  if (!MEMO[k]) { const m = MARCA; MEMO[k] = MOTOR.pedir("get", { ruta: u.pathname, arg: q }).then(r => { const j = JSON.stringify(r); if (m === MARCA && !A_PRUEBA) recordar(clave, j); return j; }); MEMO[k].catch(() => { delete MEMO[k]; }); }
+  VIEJO = false; return JSON.parse(await MEMO[k]);
 }
-async function guardar(ruta, body) {
-  chip("☁ guardando…");
-  try { await ponerAlDia(true); }
-  catch (e) { chip("⚠ sin conexión", true); throw new Error("Sin conexión con GitHub: no se guardó nada."); }
-  const antes = fotoDatos();
-  let res;
-  try { res = py("post", ruta, body); }
-  catch (e) { restaurar(antes); chip("☁ al día"); throw e; }
-  const despues = fotoDatos(), cambios = [];
-  for (const p in despues) if (despues[p] !== antes[p]) cambios.push({ path: p, texto: despues[p] });
-  for (const p in antes) if (!(p in despues)) cambios.push({ path: p, texto: null });
-  if (!cambios.length) { chip("☁ al día"); return res; }
+let trec = 0;
+function recordar(clave, json) { RESP[clave] = { json, cuando: Date.now(), hoy: hoyTxt() }; const ks = Object.keys(RESP).sort((a, b) => RESP[b].cuando - RESP[a].cuando); for (const k of ks.slice(6)) delete RESP[k];
+  clearTimeout(trec); trec = setTimeout(() => BD.poner("respuestas", RESP), 400); }
+
+/* ---------------- escrituras ---------------- */
+let cola = Promise.resolve(), GUARDANDO = 0;
+const enCola = fn => { const p = cola.then(() => navigator.locks ? navigator.locks.request("fin-datos", fn) : fn()); cola = p.catch(() => {}); return p; };   // una a la vez, también entre ventanas
+window.FIN_API = (path, body) => { if (!body) return leer(path); const ruta = new URL(path, "http://x/").pathname;
+  if (SOLO_MAC[ruta]) return Promise.reject(new Error(SOLO_MAC[ruta]));
+  GUARDANDO++; const pedido = performance.now(); return enCola(() => guardar(ruta, body, pedido)).finally(() => { GUARDANDO--; }); };
+
+/* Un guardado puede llegar a GitHub y perderse solo la respuesta. Antes de mover la rama se anota qué commit es el nuestro;
+   después se mira si alguno de esos commits está en la historia. GitHub solo mueve la rama si nadie la movió antes, así que
+   entre las dos cosas un reintento nunca guarda dos veces. */
+const DUDA = { ver() { try { return JSON.parse(localStorage.getItem("fin_duda")); } catch (_) { return null; } }, poner: d => localStorage.setItem("fin_duda", JSON.stringify(d)), quitar: () => localStorage.removeItem("fin_duda") };
+/* confirmado en GitHub: se olvida la duda y, en el mismo instante, la app borra su borrador (así cerrar la app justo aquí tampoco lo repite) */
+const confirmado = f => { DUDA.quitar(); document.dispatchEvent(new CustomEvent("fin-confirmado", { detail: { firma: f } })); };
+const firma = (ruta, body) => ruta + " " + JSON.stringify(body);
+/* busca desde head hacia atrás cuál de nuestros intentos llegó */
+async function buscar(d, head) { let c = head; for (let i = 0; i < 300 && c; i++) { const x = d.intentos.find(y => y.sha === c); if (x) return x; if (c === d.base) return null; const k = await gh("/git/commits/" + c); c = (k.parents && k.parents[0] || {}).sha; } return null; }
+async function aclararDuda() { const d = DUDA.ver(); if (!d) return null; const x = await buscar(d, await FUENTE.head());
+  if (x) confirmado(d.firma); else if (Date.now() - d.cuando > 600000) DUDA.quitar(); return Object.assign(d, { llego: !!x, res: x && x.res }); }
+
+async function sincronizarDatos() {   // trae lo nuevo y se lo pasa al motor. Dentro de la cola.
+  const r = await traer(); if (!r.cambio) return r; olvidarMemo();
+  if (r.motor) MOTOR.prender(); else { const a = {}; for (const p in r.archivos) if (DATOS(p)) a[p] = r.archivos[p]; if (MOTOR.espera) MOTOR.espera.then(() => MOTOR.pedir("poner", { archivos: a })).catch(() => {}); }
+  if (r.codigo) { EST.nueva = true; avisar(); recargarSolo(); } return r;
+}
+/* si llegó pero ahora no se puede traer lo nuevo, igual está guardado: lo nuevo entra en la próxima mirada */
+const traerSiSePuede = () => sincronizarDatos().catch(() => { ultimoMirar = 0; });
+let RECIENTE = null;   // lo último que se averiguó por detrás que sí había llegado (por si el reintento ya estaba en la fila)
+async function guardar(ruta, body, pedido) {
+  poner("guardando");
+  const f = firma(ruta, body);
   try {
-    GH.head = await FUENTE.commit(cambios, "web: " + ruta.replace("/api/", "") + (body.accion ? ":" + body.accion : ""));
-    for (const c of cambios) { if (c.texto == null) { delete ARCH[c.path]; delete GH.arbol[c.path]; } else { ARCH[c.path] = enc.encode(c.texto); GH.arbol[c.path] = null; } }
-    chip("☁ guardado " + new Date().toTimeString().slice(0, 5));
-    return res;
+    { const d = await aclararDuda(); if (d && d.llego) { await traerSiSePuede();
+      if (d.firma === f) { poner("guardado", { cuando: Date.now() }); return Object.assign({}, d.res, { yaEstaba: true }); }   // el reintento de lo mismo: ya está, no se repite
+      throw falla("Lo anterior sí se había guardado; este cambio todavía no. Míralo y vuelve a guardar.", { llegoOtro: d }); }
+      if (RECIENTE && RECIENTE.firma === f && pedido <= RECIENTE.hasta) { poner("guardado", { cuando: Date.now() }); return Object.assign({}, RECIENTE.res, { yaEstaba: true }); } }
+    await sincronizarDatos(); await MOTOR.espera;
+    let r = await MOTOR.pedir("escribir", { ruta, body });
+    if (!r.cambios.length) { poner("al-dia"); return r.res; }
+    olvidarMemo(); A_PRUEBA = true; precalcular();
+    try { const ya = await subir(r, "web: " + ruta.replace("/api/", "") + (body.accion ? ":" + body.accion : ""), { firma: f, que: resumen(ruta, body) }); if (ya) { A_PRUEBA = false; poner("guardado", { cuando: Date.now() }); return ya; } }
+    catch (e) { A_PRUEBA = false; olvidarMemo(); await MOTOR.pedir("reponer"); throw e; }
+    A_PRUEBA = false; for (const k in MEMO) { const m = MARCA; MEMO[k].then(j => { if (m === MARCA) recordar(k.slice(10), j); }).catch(() => {}); }
+    poner("guardado", { cuando: Date.now() }); return r.res;
   } catch (e) {
-    restaurar(antes);
-    if (e.carrera) { ultimoMirar = 0; await ponerAlDia(true).catch(() => {}); }
-    chip("⚠ no se guardó", true);
-    throw new Error((e.carrera ? e.message + " Ya traje lo nuevo: repite el cambio." : "No se guardó en GitHub: " + e.message));
+    if (e.token) poner("token"); else if (e.red) poner(e.duda ? "no-guardo" : "sin-conexion"); else poner(e.llegoOtro ? "al-dia" : "no-guardo", {});
+    if (e.token) throw falla("No se guardó. " + (e.message === "El token no sirve o venció." ? "El token de GitHub no sirve o venció." : e.message) + " Lo que escribiste sigue aquí.", { token: true });
+    if (e.duda) throw falla("Se cortó la conexión justo al guardar. Lo que escribiste sigue aquí; reintenta tranquilo: si ya había llegado, no se repite.", { red: true, duda: true });
+    if (e.red) throw falla("No se guardó: sin conexión con GitHub. Lo que escribiste sigue aquí.", { red: true });
+    throw e;
   }
 }
-function chip(t, mal) { const c = document.querySelector(".gh-chip"); if (!c) return;
-  c.textContent = t; c.classList.toggle("mal", !!mal);
-  c.title = "Tus datos viven en GitHub (" + GH.repo + "). Cada cambio aquí es un commit; la Mac lo trae sola."; }
-async function excel(aguinaldo) {
-  try { const r = py("excel", "", { aguinaldo: aguinaldo ? "1" : "0" });
-    const b = new Blob([PY.FS.readFile(r.ruta)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    const a = document.createElement("a"); a.href = URL.createObjectURL(b);
-    a.download = "Finanzas " + new Date().toISOString().slice(0, 10) + ".xlsx"; a.click(); }
-  catch (e) { toast("No pude armar el Excel: " + e.message, { ms: 5000 }); }
+/* mientras sube, el motor ya calcula las cifras nuevas: al confirmar, la pantalla cambia al instante */
+let ULTIMAS = []; const precalcular = () => Promise.all(ULTIMAS.map(k => leer(k).catch(() => {})));
+const resumen = (ruta, b) => ruta === "/api/mov" && b.accion === "crear" ? { tipo: b.tipo, monto: b.monto, cuenta: b.cuenta, concepto: b.concepto || b.descripcion || "" } : null;
+async function yaEstaba(x) { olvidarMemo(); await MOTOR.pedir("reponer"); await traerSiSePuede(); return Object.assign({}, x.res, { yaEstaba: true }); }
+async function subir(r, msg, info) {
+  const cambios = r.cambios, base = GH.head;
+  if (!GH.tree) GH.tree = (await gh("/git/commits/" + base)).tree.sha;
+  const t = await gh("/git/trees", { method: "POST", body: JSON.stringify({ base_tree: GH.tree, tree: cambios.map(x => x.texto == null ? { path: x.path, mode: "100644", type: "blob", sha: null } : { path: x.path, mode: "100644", type: "blob", content: x.texto }) }) });
+  const c = await gh("/git/commits", { method: "POST", body: JSON.stringify({ message: msg, tree: t.sha, parents: [base] }) });
+  const v = DUDA.ver(), previa = v && v.firma === info.firma ? v : null;   // reintento de lo mismo: se recuerdan también los intentos anteriores
+  DUDA.poner(Object.assign({ base: previa ? previa.base : base, intentos: [{ sha: c.sha, res: r.res }, ...(previa ? previa.intentos : [])].slice(0, 20), cuando: Date.now() }, info));
+  try { await gh("/git/refs/heads/" + RAMA, { method: "PATCH", body: JSON.stringify({ sha: c.sha, force: false }) }); confirmado(info.firma); }
+  catch (e) {
+    if (e.red) { let x, supe = false; for (const ms of [700, 2500]) { await dormir(ms); try { x = await buscar(DUDA.ver(), await FUENTE.head()); supe = true; break; } catch (_) {} }
+      if (!supe) throw falla("", { red: true, duda: true }); if (!x) throw falla("", { red: true });
+      confirmado(info.firma); if (x.sha !== c.sha) return await yaEstaba(x); }
+    else if (e.status === 422 || e.status === 409) { let x; try { x = await buscar(DUDA.ver(), await FUENTE.head()); } catch (_) { throw falla("", { red: true, duda: true }); } if (x) { confirmado(info.firma); return await yaEstaba(x); } DUDA.quitar();
+      olvidarMemo(); await MOTOR.pedir("reponer"); await sincronizarDatos(); throw falla("Se cambió algo desde otro lado justo ahora. Ya traje lo nuevo: vuelve a guardar.", { carrera: true }); }
+    else { DUDA.quitar(); throw e; }
+  }
+  await MOTOR.pedir("confirmar", { cambios }); const toc = [], borr = [];
+  for (const x of cambios) if (x.texto == null) { delete ARCH[x.path]; delete GH.arbol[x.path]; borr.push(x.path); } else { ARCH[x.path] = enc.encode(x.texto); GH.arbol[x.path] = await sha1(ARCH[x.path]); toc.push(x.path); }
+  GH.head = c.sha; GH.tree = t.sha; GH.visto = Date.now(); await BD.foto(toc, borr);
 }
 
-/* ---------------- montar la app (app/index.html del repo) ---------------- */
+/* ---------------- ponerse al día al abrir, al volver y cada tanto ---------------- */
+const editando = () => { const a = document.activeElement; return GUARDANDO > 0 || !$b("con").hidden || !!document.querySelector("#pop.on,#modal.on,.hoja.on") || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+window.FIN_OCUPADO = editando;
+async function cuandoLibre(fn) { while (editando() || document.visibilityState === "hidden") await dormir(500); return fn(); }
+let ultimoMirar = 0, refrescando = null, mirandoAhora = 0;
+async function ponerAlDia(forzar) {
+  if (!GH.token || (!forzar && Date.now() - ultimoMirar < 15000)) return; ultimoMirar = Date.now();
+  if (EST.fase !== "abriendo") poner("mirando"); mirandoAhora++;
+  try {
+    const { r, d } = await enCola(async () => { const d = await aclararDuda(); if (d && d.llego) RECIENTE = { firma: d.firma, res: d.res, hasta: Infinity }; return { d, r: await (d && d.llego ? traerSiSePuede() : sincronizarDatos()) || {} }; });
+    poner(MOTOR.listo ? "al-dia" : "abriendo");
+    if (d && d.llego) { document.dispatchEvent(new CustomEvent("fin-llego", { detail: d })); RECIENTE.hasta = performance.now(); }
+    if (r.cambio && !r.codigo || VIEJO) refrescar();
+  } catch (e) { poner(e.token ? "token" : e.red ? "sin-conexion" : "sin-conexion"); if (!e.token && !e.red) console.error(e); }
+  finally { mirandoAhora--; }
+}
+function refrescar() { if (refrescando) return refrescando;   // vuelve a pintar con lo nuevo, sin interrumpir a quien está escribiendo
+  return refrescando = (async () => { try { await MOTOR.espera; await cuandoLibre(async () => { if (typeof E === "undefined") return; const m = hoyTxt().slice(0, 7), sigue = E && E.mes && !(E.hoy && E.hoy.slice(0, 7) !== m && E.mes === E.hoy.slice(0, 7)); await cargar(sigue ? E.mes : m); }); if (EST.fase === "abriendo") poner(mirandoAhora ? "mirando" : "al-dia"); avisar(); } catch (e) { console.error(e); } finally { refrescando = null; } })(); }
+function recargarSolo() { cuandoLibre(() => { const v = JSON.parse(sessionStorage.getItem("fin_recargas") || "[]").filter(t => Date.now() - t < 120000); if (v.length >= 3) return;   // freno: nunca un bucle
+  v.push(Date.now()); sessionStorage.setItem("fin_recargas", JSON.stringify(v)); location.reload(); }); }
+async function excel(aguinaldo) { try { await MOTOR.espera; const b = await MOTOR.pedir("excel", { arg: { aguinaldo: aguinaldo ? "1" : "0" } });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([b], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })); a.download = "Finanzas " + hoyTxt() + ".xlsx"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+  catch (e) { toast("No pude armar el Excel: " + e.message, { ms: 5000 }); } }
+
+/* ---------------- lo que la app puede pedir ---------------- */
+window.FIN_CELU = { version: VERSION,
+  estado: () => ({ fase: EST.fase, texto: etiqueta(), viejo: VIEJO, listo: MOTOR.listo, visto: GH.visto, cifras: VIEJO ? Math.max(0, ...Object.values(RESP).map(r => r.cuando)) : GH.visto, nueva: EST.nueva || !!(window.FIN_SW && FIN_SW.waiting), puedeGuardar: !["token"].includes(EST.fase), errorMotor: MOTOR.error && MOTOR.error.message }),
+  sincronizar: () => { if (MOTOR.error) MOTOR.prender().then(refrescar, () => {}); return ponerAlDia(true); },
+  recargar: () => { if (window.FIN_SW && FIN_SW.waiting) FIN_SW.waiting.postMessage("activar"); else location.reload(); },
+  conexion: () => abrirConexion(EST.fase === "token" ? "vencido" : "cambiar"), excel,
+  vista: v => { if (v === "celular") localStorage.removeItem("fin_vista"); else localStorage.setItem("fin_vista", v); location.reload(); },
+  instalable: () => !!window.FIN_INSTALAR, instalar: () => { const e = window.FIN_INSTALAR; window.FIN_INSTALAR = null; return e ? e.prompt().then(r => r && r.outcome) : Promise.resolve(null); },
+  async desconectar() { for (const k of ["fin_gh_token", "fin_duda", "fin_borrador"]) localStorage.removeItem(k); await BD.borrar(); if (self.caches) await caches.delete("fin-blobs").catch(() => {}); location.replace(location.pathname); } };
+/* Las fotos de las metas ya están bajadas (app/img/…): se muestran desde ahí. */
+const FOTOS = {};
+window.FIN_IMG = r => { const p = "app/" + r; if (!ARCH[p]) return ""; if (FOTOS[p] && FOTOS[p].de === ARCH[p]) return FOTOS[p].url;
+  const tipo = { png: "image/png", webp: "image/webp", gif: "image/gif" }[p.split(".").pop().toLowerCase()] || "image/jpeg";
+  FOTOS[p] = { de: ARCH[p], url: URL.createObjectURL(new Blob([ARCH[p]], { type: tipo })) }; return FOTOS[p].url; };
+window.FIN_DISENO = () => { const u = new URL(location.href); u.searchParams.delete("diseno"); history.replaceState(null, "", u); location.reload(); };
+
+/* ---------------- montar la app (app/…/index.html del repo) ---------------- */
+/* Qué cara toca: en una pantalla de celular, la del celular; si no, la que diga config.json → "diseno". ?diseno=… vale solo esa vez.
+   Si a una le falta un archivo, sigue la siguiente; la clásica es la última. */
+const ES_CELU = () => matchMedia("(max-width: 699px), (pointer: coarse) and (max-width: 899px)").matches;
+function docDiseno() {
+  const leerDoc = p => new DOMParser().parseFromString(dec.decode(ARCH[p]), "text/html"), docs = { celular: "app/celular/index.html", revelado: "app/revelado/index.html", clasico: "app/index.html" };
+  const archivos = d => [...d.querySelectorAll('script[src^="/a/"], link[rel=stylesheet][href^="/a/"]')].map(x => "app/" + (x.getAttribute("src") || x.getAttribute("href")).slice(3));
+  let cfg = ""; try { cfg = JSON.parse(dec.decode(ARCH["motor/config.json"])).diseno; } catch (_) {}
+  const quiere = PARAM.get("diseno"), orden = [quiere, !quiere && ES_CELU() && localStorage.getItem("fin_vista") !== "escritorio" ? "celular" : null, cfg, "clasico"];
+  for (const n of orden) if (docs[n] && ARCH[docs[n]]) { const d = leerDoc(docs[n]); if (n === "clasico" || archivos(d).every(p => ARCH[p])) return d; }
+}
+let MONTADA = false;
 function montarApp() {
-  const html = dec.decode(ARCH["app/index.html"]);
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  const css = document.createElement("style"); css.textContent = dec.decode(ARCH["app/estilo.css"]);
-  document.head.prepend(css);
-  if (ARCH["app/icon.png"]) { const url = URL.createObjectURL(new Blob([ARCH["app/icon.png"]], { type: "image/png" }));
-    for (const rel of ["icon", "apple-touch-icon"]) { const l = document.createElement("link"); l.rel = rel; l.href = url; document.head.append(l); } }
-  const scripts = [...doc.body.querySelectorAll("script[src]")].map(s => "app/" + s.getAttribute("src").replace(/^\/a\//, ""));
-  doc.body.querySelectorAll("script").forEach(s => s.remove());
-  const cont = document.createElement("div"); cont.innerHTML = doc.body.innerHTML;
-  document.body.prepend(...cont.childNodes);
+  const doc = docDiseno(), raiz = document.documentElement;
+  for (const k of ["diseno", "vista"]) if (doc.documentElement.dataset[k]) raiz.dataset[k] = doc.documentElement.dataset[k];
+  const css = document.createElement("style"); css.textContent = [...doc.querySelectorAll('link[rel=stylesheet][href^="/a/"]')].map(l => dec.decode(ARCH["app/" + l.getAttribute("href").slice(3)])).join("\n"); document.head.prepend(css);
+  const scripts = [...doc.body.querySelectorAll("script[src]")].map(s => "app/" + s.getAttribute("src").replace(/^\/a\//, "")); doc.body.querySelectorAll("script").forEach(s => s.remove());
+  const cont = document.createElement("div"); cont.innerHTML = doc.body.innerHTML; document.body.prepend(...cont.childNodes);
   const correr = t => { const s = document.createElement("script"); s.textContent = t; document.body.append(s); };
+  doc.head.querySelectorAll("script[data-seguro]").forEach(s => correr(s.textContent));
   for (const p of scripts) {
-    if (p === "app/main.js") {
-      correr(`api = (path, body) => FIN_API(path, body);
+    if (p === "app/main.js") correr(`api = (path, body) => { if (!body && /^\\/api\\/(estado|movimientos)/.test(path)) FIN_CELU.ultima(path); return FIN_API(path, body); };
         const _f0 = window.fetch.bind(window);
         window.fetch = (u, o) => String(u).startsWith("/api/") ? Promise.resolve(new Response('{"ok":true}', {headers:{"Content-Type":"application/json"}})) : _f0(u, o);`);
-    }
-    if (!ARCH[p]) throw new Error("Falta " + p + " en el repositorio.");
-    correr(dec.decode(ARCH[p]));
+    if (!ARCH[p]) throw new Error("Falta " + p + " en el repositorio."); correr(dec.decode(ARCH[p]) + "\n//# sourceURL=" + p);
   }
-  $b("mExcel").onclick = () => { $b("menuPop").classList.remove("on"); excel(AGUINALDO); };
-  const c = document.createElement("span"); c.className = "chip gh-chip"; $b("hoyTxt").before(c); chip("☁ al día");
-  const b = document.createElement("button"); b.textContent = "🔌 Desconectar este equipo";
-  b.onclick = () => { localStorage.removeItem("fin_gh_token"); caches.delete("fin-blobs").finally(() => location.reload()); };
-  $b("menuPop").append(b);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && E)
-    ponerAlDia(false).then(() => recargar()).catch(() => chip("⚠ sin conexión", true)); });
+  if ($b("mExcel")) $b("mExcel").onclick = () => { $b("menuPop").classList.remove("on"); excel(AGUINALDO); };
+  document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#rExcel")) { e.preventDefault(); e.stopPropagation(); excel(AGUINALDO); } }, true);
+  if (raiz.dataset.vista !== "celular") {
+    const c = document.createElement("button"); c.className = "chip gh-chip"; c.onclick = () => EST.fase === "token" ? abrirConexion("vencido") : ponerAlDia(true); $b("hoyTxt").before(c);
+    const b = document.createElement("button"); b.textContent = "🔌 Desconectar este equipo"; b.onclick = () => FIN_CELU.desconectar(); $b("menuPop").append(b);
+    if (localStorage.getItem("fin_vista") === "escritorio") { const v = document.createElement("button"); v.textContent = "📱 Volver a la vista de celular"; v.onclick = () => FIN_CELU.vista("celular"); $b("menuPop").append(v); }
+    document.addEventListener("fin-llego", () => { if (typeof cerrarPop === "function") cerrarPop(); toast("✓ Lo que estabas guardando sí había llegado", { ms: 6000 }); });
+  }
+  const barra = () => { const t = document.querySelector('meta[name="theme-color"]'), c = getComputedStyle(document.body).backgroundColor; if (t && c && c !== "rgba(0, 0, 0, 0)") { t.content = c; raiz.style.backgroundColor = c; } };
+  barra(); new MutationObserver(barra).observe(raiz, { attributes: true, attributeFilter: ["data-theme"] });
+  MONTADA = true; avisar();
 }
+FIN_CELU.ultima = path => { ULTIMAS = [path, ...ULTIMAS.filter(x => new URL(x, "http://x").pathname !== new URL(path, "http://x").pathname)].slice(0, 2); };
 
 /* ---------------- arranque ---------------- */
+const conE = async ms => { for (const f = Date.now() + ms; Date.now() < f;) { if (typeof E !== "undefined" && E) return true; if (MOTOR.error) throw MOTOR.error; await dormir(40); } return false; };
 async function arrancar() {
-  $b("bootErr").textContent = "";
+  if (!$b("boot")) return location.reload();
+  $b("boot").hidden = false; $b("bootErr").textContent = ""; $b("bootOtra").hidden = $b("bootRep").hidden = true;
+  let hay = null; try { hay = await BD.leer(); } catch (_) {}
+  const sirve = hay && hay.meta && hay.meta.repo === GH.repo && hay.archivos && hay.archivos.some(x => x.path === "motor/fin.py");
   try {
-    await bajarTodo();
-    await iniciarPython();
-    montarApp();
-    $b("boot").remove();
+    if (sirve) {   // ya se abrió antes en este equipo: se muestra lo último y se pone al día por detrás
+      for (const x of hay.archivos) { ARCH[x.path] = x.bytes; GH.arbol[x.path] = x.sha; } GH.head = BD.head = hay.meta.head; GH.visto = hay.meta.visto || 0; RESP = hay.respuestas || {};
+      MOTOR.prender(); montarApp(); setTimeout(() => ponerAlDia(true), 0); MOTOR.espera.then(() => { refrescar(); }, () => {});
+      if (!await conE(Object.keys(RESP).length ? 8000 : 90000)) throw new Error("La app no terminó de abrir.");
+    } else {
+      bootMsg("Preparando… la primera vez tarda un poco", 3); let a = 0, m = 0; const av = () => bootMsg("Preparando… la primera vez tarda un poco", 5 + 35 * a + 50 * m); MOTOR.avance = x => { m = x; av(); };
+      await FUENTE.head(); MOTOR.bajar();
+      await traer(x => { a = x; av(); }); const esp = MOTOR.prender(); await esp; bootMsg("Calculando…", 94); montarApp(); poner("al-dia");
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); if (self.caches) caches.delete("fin-blobs").catch(() => {});
+      if (!await conE(90000)) throw new Error("La app no terminó de abrir.");
+    }
+    $b("boot").remove(); MOTOR.avance = null; enMarcha();
   } catch (e) {
-    console.error(e);
-    $b("bootErr").textContent = e.message || String(e);
-    if (e.token) pedirToken();
+    if (sirve && !e.red && navigator.onLine !== false && !sessionStorage.getItem("fin_reparada")) { sessionStorage.setItem("fin_reparada", "1"); console.warn("La copia del equipo falló; la bajo de nuevo:", e.message); await BD.borrar(); return location.reload(); }
+    console.error(e); if (e.token) return abrirConexion("vencido", e.message);
+    bootMsg("", 0); $b("bootErr").textContent = e.red ? "Sin conexión con GitHub. La primera vez necesita internet." : (e.message || String(e)); $b("bootOtra").hidden = false; $b("bootRep").hidden = !sirve;
   }
 }
-function pedirToken() {
-  const f = $b("bootForm"); f.hidden = false; bootMsg("", 0);
-  const dueno = location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] + "/finanzas" : "";
-  $b("fRepo").value = GH.repo || dueno;
-  f.onsubmit = ev => { ev.preventDefault();
-    GH.repo = $b("fRepo").value.trim().replace(/^https:\/\/github.com\//, "").replace(/\/$/, "");
-    GH.token = $b("fTok").value.trim();
-    localStorage.setItem("fin_gh_repo", GH.repo); localStorage.setItem("fin_gh_token", GH.token);
-    f.hidden = true; arrancar(); };
+$b("bootOtra").onclick = () => location.reload();
+/* borra la copia de este equipo (no el token ni lo que estabas escribiendo) y vuelve a bajar todo */
+$b("bootRep").onclick = async () => { await BD.borrar(); if (self.caches) for (const k of await caches.keys()) await caches.delete(k); if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); location.reload(); };
+function enMarcha() {
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") ponerAlDia(false); }); addEventListener("online", () => ponerAlDia(true)); addEventListener("offline", () => poner("sin-conexion"));
+  addEventListener("pageshow", e => { if (e.persisted) ponerAlDia(false); }); setInterval(() => { if (document.visibilityState === "visible" && !editando()) ponerAlDia(false); }, 120000);
+  let dia = hoyTxt(); setInterval(() => { if (hoyTxt() !== dia && document.visibilityState === "visible") { dia = hoyTxt(); olvidarMemo(); refrescar(); } }, 30000);
+  matchMedia("(max-width: 699px), (pointer: coarse) and (max-width: 899px)").addEventListener("change", () => { if (!PARAM.get("diseno")) recargarSolo(); });
 }
-if (DEV || (GH.repo && GH.token)) arrancar(); else pedirToken();
+
+/* ---------------- instalar y conectar ---------------- */
+const APP = () => navigator.standalone === true || matchMedia("(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)").matches;
+const IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent), ANDROID = /Android/.test(navigator.userAgent);
+function abrirInstalar() {
+  $b("con").hidden = false; $b("conInst").hidden = false; $b("conForm").hidden = true;
+  const boton = () => { $b("iBtn").hidden = !window.FIN_INSTALAR; }; boton(); document.addEventListener("fin-instalable", boton);
+  $b("iTxt").textContent = IPHONE ? "En iPhone la app guarda lo suyo aparte de Safari: primero instálala y pega el token adentro." : "Se abre desde su ícono, a pantalla completa y también sin conexión.";
+  $b("iPasos").replaceChildren(...(IPHONE ? ["Toca Compartir", "«Agregar a inicio»", "Abre Finanzas desde el ícono y conecta ahí"] : ["Toca ⋮ arriba a la derecha", "«Agregar a la pantalla principal» y luego «Instalar»", "Abre Finanzas desde el ícono"]).map((t, i) => { const li = document.createElement("li"), n = document.createElement("i"), s = document.createElement("span"); n.textContent = i + 1; s.textContent = t; li.append(n, s); return li; }));
+  $b("iBtn").onclick = async () => { const r = await FIN_CELU.instalar(); boton(); if (r === "accepted") seguir(); };
+  const seguir = () => { localStorage.setItem("fin_instalar_visto", "1"); $b("conInst").hidden = true; abrirConexion("primera"); }; $b("iYa").onclick = seguir;
+}
+function abrirConexion(modo, msg) {
+  const f = $b("bootForm"), venc = modo === "vencido"; $b("con").hidden = false; $b("conInst").hidden = true; $b("conForm").hidden = false; if ($b("boot")) $b("boot").hidden = true;
+  $b("conMal").hidden = !venc; $b("conMal").textContent = (msg || "El token no sirve o venció.") + " Crea uno nuevo en GitHub y pégalo aquí. Tus datos siguen en tu repositorio."; $b("conPasos").hidden = false;
+  $b("conTit").textContent = modo === "primera" ? "Primera vez en este " + (ES_CELU() ? "celular" : "equipo") : "Vuelve a conectar"; $b("fOk").textContent = modo === "primera" ? "Conectar" : "Reconectar"; $b("conVolver").hidden = !MONTADA;
+  $b("conGit").href = "https://github.com/settings/personal-access-tokens/new?name=Finanzas+celular&expires_in=366&contents=write";
+  $b("fRepo").value = GH.repo || (location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] + "/finanzas" : ""); const rep = () => { $b("conRepo").textContent = $b("fRepo").value.split("/").pop() || "tu repositorio"; }; rep(); $b("fRepo").oninput = rep; $b("fTok").value = "";
+  $b("conVolver").onclick = () => { $b("con").hidden = true; }; $b("fPegar").hidden = !(navigator.clipboard && navigator.clipboard.readText);
+  $b("fPegar").onclick = async () => { try { $b("fTok").value = (await navigator.clipboard.readText()).trim(); } catch (_) { $b("fTok").focus(); } };
+  f.onsubmit = async ev => { ev.preventDefault(); const con = { repo: $b("fRepo").value.trim().replace(/^https?:\/\/(www\.)?github\.com\//, "").replace(/\.git$|\/$/g, ""), token: $b("fTok").value.replace(/\s+/g, "") }; $b("fOk").disabled = true; $b("fOk").textContent = "Probando…";
+    try { await FUENTE.head(con); const otro = GH.repo && GH.repo !== con.repo; if (otro) await BD.borrar(); GH.repo = con.repo; GH.token = con.token; localStorage.setItem("fin_gh_repo", GH.repo); localStorage.setItem("fin_gh_token", GH.token); $b("fTok").value = ""; $b("con").hidden = true;
+      if (MONTADA && !otro) { poner("mirando"); ponerAlDia(true); } else if (MONTADA) location.reload(); else arrancar(); }
+    catch (e) { $b("conMal").hidden = false; $b("conMal").textContent = e.red ? "Sin conexión con GitHub: revisa tu internet y vuelve a tocar." : e.token ? (e.message === "El token no sirve o venció." ? "GitHub no aceptó ese token. Cópialo entero (empieza con github_pat_) o crea otro." : e.message) : "No pude conectar: " + e.message; $b("conMal").scrollIntoView({ block: "center" }); }
+    finally { $b("fOk").disabled = false; $b("fOk").textContent = modo === "primera" ? "Conectar" : "Reconectar"; } };
+}
+if (GH.repo && GH.token) arrancar(); else { $b("boot").hidden = true; if (!APP() && (IPHONE || ANDROID) && !localStorage.getItem("fin_instalar_visto")) abrirInstalar(); else abrirConexion("primera"); }
+if (LOCAL) window.FIN_PRUEBA = { GH, ARCH, MOTOR, EST, BD, DUDA, ponerAlDia, API };
+})();
 </script>
 </body>
 </html>
